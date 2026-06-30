@@ -7,18 +7,19 @@ import {
     Text,
     View,
 } from "react-native";
-import { ANALYSIS_PROMPT, analyzeImage } from "../lib/gemini";
+import { PROMPTS, analyzeImage } from "../lib/gemini";
 
 type Analysis = {
-  objects: string[];
-  context: string;
-  activities: string;
-  recommendations: string;
+  objects?: string[];
+  context?: string;
+  activities?: string;
+  recommendations?: string;
 };
 
 export default function ResultScreen() {
-  const { base64Image } = useLocalSearchParams<{
+  const { base64Image, promptKey } = useLocalSearchParams<{
     base64Image: string;
+    promptKey: keyof typeof PROMPTS;
   }>();
 
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
@@ -34,26 +35,34 @@ export default function ResultScreen() {
     setError(null);
 
     try {
-      const result = await analyzeImage(base64Image, ANALYSIS_PROMPT);
+      const prompt = PROMPTS[promptKey] ?? PROMPTS.academic;
+
+      const result = await analyzeImage(base64Image, prompt);
 
       let text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
 
-      if (!text) {
-        throw new Error("Empty response from Gemini");
-      }
+      if (!text) throw new Error("Empty response");
 
-      // Remove markdown code fences if Gemini returns them
+      // remove markdown
       text = text
         .replace(/```json/g, "")
         .replace(/```/g, "")
         .trim();
 
-      const parsed = JSON.parse(text);
+      // SAFE JSON extraction (fixes inventory crashes)
+      const start = text.indexOf("{");
+      const end = text.lastIndexOf("}");
+
+      if (start === -1 || end === -1) {
+        throw new Error("Invalid JSON");
+      }
+
+      const clean = text.substring(start, end + 1);
+      const parsed = JSON.parse(clean);
 
       setAnalysis(parsed);
     } catch (err) {
-      console.log(err);
-
+      console.log("Error:", err);
       setError("Could not analyze this image. Please try again.");
     } finally {
       setLoading(false);
@@ -79,70 +88,52 @@ export default function ResultScreen() {
 
   return (
     <ScrollView style={styles.container}>
-      <Text style={styles.sectionTitle}>Objects</Text>
+      <Text style={styles.title}>
+        {String(promptKey).toUpperCase()} ANALYSIS
+      </Text>
 
-      {analysis?.objects.map((item, index) => (
-        <Text key={index} style={styles.listItem}>
+      <Text style={styles.sectionTitle}>Objects</Text>
+      {analysis?.objects?.map((item, i) => (
+        <Text key={i} style={styles.listItem}>
           • {item}
         </Text>
       ))}
 
       <Text style={styles.sectionTitle}>Context</Text>
-
       <Text style={styles.bodyText}>{analysis?.context}</Text>
 
       <Text style={styles.sectionTitle}>Activities</Text>
-
       <Text style={styles.bodyText}>{analysis?.activities}</Text>
 
       <Text style={styles.sectionTitle}>Recommendations</Text>
-
       <Text style={styles.bodyText}>{analysis?.recommendations}</Text>
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    padding: 20,
-    paddingTop: 60,
+  container: { flex: 1, padding: 20, paddingTop: 60 },
+  centered: { flex: 1, justifyContent: "center", alignItems: "center" },
+  title: {
+    fontSize: 24,
+    fontWeight: "bold",
+    textAlign: "center",
+    marginBottom: 20,
+    color: "#5B3FA3",
   },
-
-  centered: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-  },
-
-  loadingText: {
-    marginTop: 12,
-    color: "#5A6472",
-  },
-
+  loadingText: { marginTop: 12, color: "#5A6472" },
   errorText: {
     color: "#B3261E",
     textAlign: "center",
     fontSize: 16,
     paddingHorizontal: 20,
   },
-
   sectionTitle: {
     fontSize: 18,
     fontWeight: "bold",
     marginTop: 20,
     color: "#1F2A44",
   },
-
-  listItem: {
-    fontSize: 16,
-    marginTop: 5,
-  },
-
-  bodyText: {
-    fontSize: 16,
-    marginTop: 8,
-    color: "#2B2F38",
-    lineHeight: 24,
-  },
+  listItem: { fontSize: 16, marginTop: 5 },
+  bodyText: { fontSize: 16, marginTop: 8, color: "#2B2F38" },
 });

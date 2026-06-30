@@ -4,30 +4,63 @@ const GEMINI_KEY = process.env.EXPO_PUBLIC_GEMINI_KEY;
 
 const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${GEMINI_KEY}`;
 
-export const ANALYSIS_PROMPT = `
-Analyze this image. Identify:
+export const PROMPTS: Record<string, string> = {
+  academic: `
+Act as a university professor.
 
-1. Objects - list the distinct physical objects you see
-2. Context - briefly describe the setting or scene
-3. Activities - what activity appears to be happening, if any
-4. Recommendations - one practical suggestion based on the scene
+Analyze this image.
 
-Respond ONLY with valid JSON in this exact shape, no extra text:
+Return ONLY valid JSON:
 
 {
-  "objects": ["...", "..."],
-  "context": "...",
-  "activities": "...",
-  "recommendations": "..."
+  "objects": ["string"],
+  "context": "string",
+  "activities": "string",
+  "recommendations": "string"
 }
-`;
 
-export async function imageToBase64(uri: string) {
-  const base64 = await FileSystem.readAsStringAsync(uri, {
+Focus on educational explanation.
+`,
+
+  safety: `
+Act as a workplace safety inspector.
+
+Analyze this image.
+
+Return ONLY valid JSON:
+
+{
+  "objects": ["string"],
+  "context": "string",
+  "activities": "string",
+  "recommendations": "string"
+}
+
+Focus on hazards or confirm safety.
+`,
+
+  inventory: `
+Act as an asset management clerk.
+
+Analyze this image.
+
+Return ONLY valid JSON:
+
+{
+  "objects": ["string"],
+  "context": "string",
+  "activities": "string",
+  "recommendations": "string"
+}
+
+Put ALL visible items inside "objects".
+`,
+};
+
+export async function imageToBase64(uri: string): Promise<string> {
+  return await FileSystem.readAsStringAsync(uri, {
     encoding: FileSystem.EncodingType.Base64,
   });
-
-  return base64;
 }
 
 export async function analyzeImage(base64Image: string, prompt: string) {
@@ -40,9 +73,7 @@ export async function analyzeImage(base64Image: string, prompt: string) {
       contents: [
         {
           parts: [
-            {
-              text: prompt,
-            },
+            { text: prompt },
             {
               inline_data: {
                 mime_type: "image/jpeg",
@@ -52,12 +83,15 @@ export async function analyzeImage(base64Image: string, prompt: string) {
           ],
         },
       ],
+      generationConfig: {
+        temperature: 0.2,
+        responseMimeType: "application/json",
+      },
     }),
   });
 
   const json = await response.json();
 
-  console.log("Status:", response.status);
   console.log("Gemini Response:", JSON.stringify(json, null, 2));
 
   return json;

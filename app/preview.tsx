@@ -7,19 +7,19 @@ export default function PreviewScreen() {
     photoUri: string;
   }>();
 
-  async function handleAnalyze() {
+  async function goAnalyze(promptKey: string) {
     if (!photoUri) return;
 
     try {
       const base64Image = await imageToBase64(photoUri);
 
-      // Temporary checkpoint for Phase 4
       console.log("Base64 Length:", base64Image.length);
 
       router.push({
         pathname: "/result",
         params: {
           base64Image,
+          promptKey,
         },
       });
     } catch (error) {
@@ -38,9 +38,28 @@ export default function PreviewScreen() {
         >
           <Text style={styles.buttonText}>Retake</Text>
         </TouchableOpacity>
+      </View>
 
-        <TouchableOpacity style={styles.analyzeButton} onPress={handleAnalyze}>
-          <Text style={styles.buttonText}>Analyze</Text>
+      <View style={styles.personaContainer}>
+        <TouchableOpacity
+          style={[styles.personaButton, { backgroundColor: "#5B3FA3" }]}
+          onPress={() => goAnalyze("academic")}
+        >
+          <Text style={styles.buttonText}>Academic Analysis</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.personaButton, { backgroundColor: "#E67E22" }]}
+          onPress={() => goAnalyze("safety")}
+        >
+          <Text style={styles.buttonText}>Safety Analysis</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={[styles.personaButton, { backgroundColor: "#2E8B57" }]}
+          onPress={() => goAnalyze("inventory")}
+        >
+          <Text style={styles.buttonText}>Inventory Analysis</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -60,24 +79,32 @@ const styles = StyleSheet.create({
 
   actionRow: {
     flexDirection: "row",
-    justifyContent: "space-around",
-    padding: 20,
+    justifyContent: "center",
+    paddingVertical: 15,
   },
 
   retakeButton: {
     backgroundColor: "#5A6472",
-    padding: 14,
-    borderRadius: 8,
+    paddingVertical: 14,
+    paddingHorizontal: 30,
+    borderRadius: 10,
   },
 
-  analyzeButton: {
-    backgroundColor: "#5B3FA3",
-    padding: 14,
-    borderRadius: 8,
+  personaContainer: {
+    paddingHorizontal: 20,
+    paddingBottom: 30,
+    gap: 12,
+  },
+
+  personaButton: {
+    paddingVertical: 15,
+    borderRadius: 10,
+    alignItems: "center",
   },
 
   buttonText: {
     color: "#fff",
     fontWeight: "bold",
+    fontSize: 16,
   },
 });
